@@ -1,0 +1,760 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="ゴミ当番">
+<meta name="theme-color" content="#16a34a">
+<title>ゴミ当番 - 小野原レジデンス36街区</title>
+<style>
+  :root {
+    --green: #16a34a; --green-light: #dcfce7; --green-dark: #14532d;
+    --orange: #ea580c; --orange-light: #fff7ed;
+    --blue: #2563eb; --blue-light: #eff6ff;
+    --teal: #0d9488; --teal-light: #f0fdfa;
+    --purple: #7c3aed; --purple-light: #f5f3ff;
+    --gray: #6b7280; --gray-light: #f9fafb; --gray-bg: #f3f4f6;
+    --radius: 16px; --shadow: 0 2px 12px rgba(0,0,0,.10);
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+  body { font-family: -apple-system,'Hiragino Sans','Hiragino Kaku Gothic ProN','Yu Gothic',sans-serif;
+         background: var(--gray-bg); color: #111; max-width: 480px; margin: 0 auto;
+         padding-bottom: 80px; min-height: 100vh; }
+
+  /* HEADER */
+  .header { background: var(--green); color: #fff; padding: 16px 20px 14px;
+            position: sticky; top: 0; z-index: 100; display: flex; justify-content: space-between; align-items: center; }
+  .header h1 { font-size: 17px; font-weight: 700; }
+  .header .date { font-size: 13px; opacity: .85; }
+  .header .settings-btn { background: rgba(255,255,255,.2); border: none; color: #fff;
+                           border-radius: 50%; width: 36px; height: 36px; font-size: 18px;
+                           cursor: pointer; display: flex; align-items: center; justify-content: center; }
+
+  /* BOTTOM NAV */
+  .bottom-nav { position: fixed; bottom: 0; left: 50%; transform: translateX(-50%);
+                width: 100%; max-width: 480px; background: #fff;
+                border-top: 1px solid #e5e7eb; display: flex; z-index: 100; }
+  .nav-btn { flex: 1; border: none; background: none; padding: 8px 4px 6px;
+             font-size: 10px; color: var(--gray); cursor: pointer; display: flex;
+             flex-direction: column; align-items: center; gap: 3px; }
+  .nav-btn .icon { font-size: 22px; }
+  .nav-btn.active { color: var(--green); }
+  .nav-btn.active .icon { transform: scale(1.1); }
+
+  /* CARDS */
+  .card { background: #fff; border-radius: var(--radius); box-shadow: var(--shadow);
+          margin: 12px 16px; padding: 18px; }
+  .card-title { font-size: 12px; font-weight: 600; color: var(--gray); text-transform: uppercase;
+                letter-spacing: .05em; margin-bottom: 10px; display: flex; align-items: center; gap: 6px; }
+
+  /* DUTY HERO CARD */
+  .duty-card { background: linear-gradient(135deg, var(--green) 0%, #15803d 100%);
+               color: #fff; margin: 12px 16px; padding: 22px 20px; border-radius: var(--radius);
+               box-shadow: 0 4px 20px rgba(22,163,74,.35); }
+  .duty-card .label { font-size: 12px; opacity: .8; font-weight: 600; letter-spacing: .08em; }
+  .duty-card .household { font-size: 32px; font-weight: 800; margin: 6px 0 4px; }
+  .duty-card .period { font-size: 13px; opacity: .85; }
+  .duty-card .days-left { margin-top: 12px; background: rgba(255,255,255,.2);
+                           border-radius: 30px; display: inline-flex; align-items: center;
+                           gap: 6px; padding: 5px 14px; font-size: 13px; font-weight: 600; }
+
+  /* GARBAGE BADGES */
+  .garbage-badge { display: flex; align-items: center; gap: 10px; padding: 10px 14px;
+                   border-radius: 12px; margin-bottom: 8px; }
+  .garbage-badge:last-child { margin-bottom: 0; }
+  .badge-icon { font-size: 24px; min-width: 32px; text-align: center; }
+  .badge-info .type { font-size: 14px; font-weight: 700; }
+  .badge-info .desc { font-size: 11px; color: var(--gray); margin-top: 1px; }
+  .burnable { background: var(--orange-light); border-left: 4px solid var(--orange); }
+  .cans     { background: var(--blue-light);   border-left: 4px solid var(--blue); }
+  .plastic  { background: var(--teal-light);   border-left: 4px solid var(--teal); }
+  .none     { background: var(--gray-light);   border-left: 4px solid #d1d5db; color: var(--gray); }
+
+  /* WEEK SCHEDULE */
+  .week-grid { display: grid; grid-template-columns: repeat(7,1fr); gap: 4px; }
+  .day-cell { text-align: center; padding: 6px 2px; border-radius: 10px; }
+  .day-cell .dow { font-size: 10px; color: var(--gray); font-weight: 600; }
+  .day-cell .day-num { font-size: 14px; font-weight: 700; margin: 2px 0; }
+  .day-cell .dot-row { display: flex; justify-content: center; gap: 2px; min-height: 8px; }
+  .dot { width: 7px; height: 7px; border-radius: 50%; }
+  .day-cell.today { background: var(--green-light); }
+  .day-cell.today .day-num { color: var(--green); }
+  .day-cell.sun .dow, .day-cell.sun .day-num { color: #ef4444; }
+  .day-cell.sat .dow, .day-cell.sat .day-num { color: var(--blue); }
+  .day-cell.holiday .dow, .day-cell.holiday .day-num { color: #ef4444; }
+
+  /* LEGEND */
+  .legend { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 10px; }
+  .legend-item { display: flex; align-items: center; gap: 4px; font-size: 11px; color: var(--gray); }
+  .legend-dot { width: 10px; height: 10px; border-radius: 50%; flex-shrink: 0; }
+
+  /* CALENDAR */
+  .cal-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; }
+  .cal-nav { background: none; border: 1px solid #e5e7eb; border-radius: 8px;
+             padding: 6px 12px; cursor: pointer; font-size: 14px; color: var(--green); }
+  .cal-month { font-size: 18px; font-weight: 700; }
+  .cal-grid { display: grid; grid-template-columns: repeat(7,1fr); gap: 2px; }
+  .cal-dow { text-align: center; font-size: 11px; color: var(--gray); font-weight: 600;
+             padding: 4px 0 8px; }
+  .cal-dow:first-child { color: #ef4444; }
+  .cal-dow:last-child  { color: var(--blue); }
+  .cal-day { text-align: center; padding: 4px 1px; border-radius: 8px; min-height: 44px;
+             display: flex; flex-direction: column; align-items: center; gap: 1px; cursor: default; }
+  .cal-day .num { font-size: 13px; font-weight: 600; width: 26px; height: 26px;
+                  display: flex; align-items: center; justify-content: center; border-radius: 50%; }
+  .cal-day.today .num { background: var(--green); color: #fff; }
+  .cal-day.sun .num  { color: #ef4444; }
+  .cal-day.sat .num  { color: var(--blue); }
+  .cal-day.holiday .num { color: #ef4444; }
+  .cal-day.other    { opacity: .3; }
+  .cal-icons { display: flex; gap: 2px; justify-content: center; flex-wrap: wrap; }
+  .cal-icon  { font-size: 12px; line-height: 1; }
+
+  /* DUTY LIST */
+  .duty-row { display: flex; align-items: center; gap: 12px; padding: 12px 0;
+              border-bottom: 1px solid #f3f4f6; }
+  .duty-row:last-child { border-bottom: none; }
+  .duty-week { min-width: 100px; }
+  .duty-week .w-range { font-size: 12px; color: var(--gray); }
+  .duty-week .w-no    { font-size: 11px; color: var(--green); font-weight: 600; }
+  .duty-name { font-size: 15px; font-weight: 700; flex: 1; }
+  .current-badge { background: var(--green); color: #fff; font-size: 10px;
+                   padding: 2px 8px; border-radius: 20px; font-weight: 600; }
+
+  /* MEMO */
+  .memo-box { background: var(--gray-light); border-radius: 12px; padding: 14px;
+              min-height: 100px; font-size: 14px; line-height: 1.6; color: #374151;
+              white-space: pre-wrap; word-break: break-all; }
+  .memo-input { width: 100%; border: 1.5px solid #e5e7eb; border-radius: 12px; padding: 12px;
+                font-size: 14px; font-family: inherit; resize: vertical; min-height: 100px;
+                outline: none; }
+  .memo-input:focus { border-color: var(--green); }
+  .btn { background: var(--green); color: #fff; border: none; border-radius: 12px;
+         padding: 12px 20px; font-size: 14px; font-weight: 700; cursor: pointer;
+         width: 100%; margin-top: 8px; font-family: inherit; }
+  .btn:active { opacity: .85; }
+  .btn-outline { background: #fff; color: var(--green); border: 1.5px solid var(--green); }
+  .btn-gray { background: #e5e7eb; color: #374151; }
+
+  /* SETTINGS */
+  .setting-row { display: flex; align-items: center; gap: 10px; padding: 10px 0;
+                 border-bottom: 1px solid #f3f4f6; }
+  .setting-row:last-child { border-bottom: none; }
+  .setting-label { font-size: 13px; color: var(--gray); min-width: 80px; font-weight: 600; }
+  .setting-input { flex: 1; border: 1.5px solid #e5e7eb; border-radius: 10px;
+                   padding: 8px 12px; font-size: 14px; font-family: inherit; outline: none; }
+  .setting-input:focus { border-color: var(--green); }
+  .household-num { min-width: 28px; height: 28px; border-radius: 50%;
+                   background: var(--green); color: #fff; display: flex;
+                   align-items: center; justify-content: center; font-size: 13px; font-weight: 700; }
+
+  /* NOTIFICATION */
+  .notif-status { display: flex; align-items: center; gap: 8px; padding: 10px 14px;
+                  border-radius: 12px; font-size: 13px; margin-bottom: 10px; }
+  .notif-granted  { background: var(--green-light); color: var(--green-dark); }
+  .notif-denied   { background: #fef2f2; color: #991b1b; }
+  .notif-default  { background: #fefce8; color: #713f12; }
+
+  /* TABS */
+  .tab-content { display: none; }
+  .tab-content.active { display: block; }
+
+  /* TOAST */
+  .toast { position: fixed; bottom: 90px; left: 50%; transform: translateX(-50%) translateY(20px);
+           background: #1f2937; color: #fff; padding: 10px 20px; border-radius: 30px;
+           font-size: 13px; font-weight: 600; opacity: 0; transition: all .3s;
+           pointer-events: none; z-index: 200; white-space: nowrap; }
+  .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+  /* SECTION LABEL */
+  .section-label { font-size: 13px; font-weight: 700; color: var(--gray);
+                   margin: 18px 16px 6px; text-transform: uppercase; letter-spacing: .05em; }
+</style>
+</head>
+<body>
+
+<div class="header">
+  <div>
+    <h1>🗑️ ゴミ当番</h1>
+    <div class="date" id="headerDate"></div>
+  </div>
+  <button class="settings-btn" onclick="switchTab('settings')">⚙️</button>
+</div>
+
+<!-- TAB: ホーム -->
+<div class="tab-content active" id="tab-home">
+
+  <!-- Duty Hero -->
+  <div class="duty-card" id="dutyCard">
+    <div class="label">📋 今週の当番</div>
+    <div class="household" id="currentHousehold">—</div>
+    <div class="period" id="dutyPeriod"></div>
+    <div class="days-left" id="daysLeft"></div>
+  </div>
+
+  <!-- Today's garbage -->
+  <div class="card">
+    <div class="card-title">🗓️ 今日のゴミ</div>
+    <div id="todayGarbage"></div>
+  </div>
+
+  <!-- This week -->
+  <div class="card">
+    <div class="card-title">📅 今週のゴミの日</div>
+    <div class="week-grid" id="weekGrid"></div>
+    <div class="legend">
+      <div class="legend-item"><div class="legend-dot" style="background:var(--orange)"></div>燃えるごみ</div>
+      <div class="legend-item"><div class="legend-dot" style="background:var(--blue)"></div>かん・びん</div>
+      <div class="legend-item"><div class="legend-dot" style="background:var(--teal)"></div>ペットボトル・不燃</div>
+    </div>
+  </div>
+
+  <!-- Memo -->
+  <div class="card">
+    <div class="card-title">📝 申し送りメモ</div>
+    <div class="memo-box" id="memoDisplay" onclick="startEditMemo()"></div>
+    <div id="memoEditArea" style="display:none">
+      <textarea class="memo-input" id="memoInput" placeholder="引き継ぎ事項を入力…" rows="4"></textarea>
+      <button class="btn" onclick="saveMemo()">保存する</button>
+      <button class="btn btn-outline" style="margin-top:6px" onclick="cancelMemo()">キャンセル</button>
+    </div>
+    <p style="font-size:11px;color:var(--gray);margin-top:8px">※ メモはこの端末のみに保存されます。全員で共有するには、Googleスプレッドシートにもご記入ください。</p>
+  </div>
+
+</div>
+
+<!-- TAB: カレンダー -->
+<div class="tab-content" id="tab-calendar">
+  <div class="card" style="margin-top:12px">
+    <div class="cal-header">
+      <button class="cal-nav" onclick="prevMonth()">◀</button>
+      <div class="cal-month" id="calMonth"></div>
+      <button class="cal-nav" onclick="nextMonth()">▶</button>
+    </div>
+    <div class="cal-grid" id="calGrid"></div>
+    <div class="legend" style="margin-top:12px">
+      <div class="legend-item"><div class="legend-dot" style="background:var(--orange)"></div>燃えるごみ（月・木）</div>
+      <div class="legend-item"><div class="legend-dot" style="background:var(--blue)"></div>かん・びん</div>
+      <div class="legend-item"><div class="legend-dot" style="background:var(--teal)"></div>ペットボトル・不燃</div>
+    </div>
+    <p style="font-size:11px;color:var(--gray);margin-top:10px">⚠️ 祝日は収集なし・翌日回収の場合あり。詳細は箕面市HP/くらしナビでご確認ください。</p>
+  </div>
+</div>
+
+<!-- TAB: 当番 -->
+<div class="tab-content" id="tab-duty">
+  <div class="card" style="margin-top:12px">
+    <div class="card-title">📋 当番スケジュール</div>
+    <div id="dutyList"></div>
+  </div>
+</div>
+
+<!-- TAB: 設定 -->
+<div class="tab-content" id="tab-settings">
+  <div class="card" style="margin-top:12px">
+    <div class="card-title">🏠 各家の名前</div>
+    <div id="householdSettings"></div>
+    <button class="btn" style="margin-top:12px" onclick="saveSettings()">設定を保存</button>
+  </div>
+
+  <div class="card">
+    <div class="card-title">📅 当番の開始設定</div>
+    <div class="setting-row">
+      <span class="setting-label">開始日</span>
+      <input class="setting-input" type="date" id="startDateInput">
+    </div>
+    <div class="setting-row">
+      <span class="setting-label">最初の当番</span>
+      <select class="setting-input" id="startHouseholdInput" style="border:1.5px solid #e5e7eb; background:#fff; border-radius:10px; padding:8px 12px">
+        <option value="0">家１</option><option value="1">家２</option>
+        <option value="2">家３</option><option value="3">家４</option>
+        <option value="4">家５</option><option value="5">家６</option>
+      </select>
+    </div>
+    <button class="btn" style="margin-top:12px" onclick="saveSettings()">設定を保存</button>
+  </div>
+
+  <div class="card">
+    <div class="card-title">🔔 通知設定</div>
+    <div id="notifStatus"></div>
+    <button class="btn btn-outline" onclick="requestNotif()" id="notifBtn">通知を許可する</button>
+    <p style="font-size:11px;color:var(--gray);margin-top:10px">
+      通知はアプリを開いたときのみ機能します。バックグラウンド通知には箕面市「くらしナビ」アプリをあわせてご活用ください。
+    </p>
+  </div>
+
+  <div class="card">
+    <div class="card-title">🔗 共有方法</div>
+    <p style="font-size:13px;line-height:1.7;color:#374151">
+      このHTMLファイルを6軒全員でURLから開けるようにするには：<br><br>
+      ① <strong>GitHub Pages（無料）</strong>にアップロード<br>
+      ② <strong>Netlify</strong>（netlify.com）にドラッグ&ドロップ<br>
+      ③ <strong>Google Drive</strong>で共有<br><br>
+      URLをLINEグループなどで共有すれば全員がスマホのブラウザで利用できます。
+    </p>
+  </div>
+</div>
+
+<!-- Bottom Navigation -->
+<nav class="bottom-nav">
+  <button class="nav-btn active" id="nav-home" onclick="switchTab('home')">
+    <span class="icon">🏠</span>ホーム
+  </button>
+  <button class="nav-btn" id="nav-calendar" onclick="switchTab('calendar')">
+    <span class="icon">📅</span>カレンダー
+  </button>
+  <button class="nav-btn" id="nav-duty" onclick="switchTab('duty')">
+    <span class="icon">📋</span>当番
+  </button>
+  <button class="nav-btn" id="nav-settings" onclick="switchTab('settings')">
+    <span class="icon">⚙️</span>設定
+  </button>
+</nav>
+
+<div class="toast" id="toast"></div>
+
+<script>
+// ============================================================
+// 設定（localStorageから読み込み）
+// ============================================================
+const DEFAULT_CONFIG = {
+  households: ['１番地', '２番地', '３番地', '４番地', '５番地', '６番地'],
+  startDate: '2025-04-14',
+  startHousehold: 0,
+  memo: '',
+};
+
+function loadConfig() {
+  try {
+    return { ...DEFAULT_CONFIG, ...JSON.parse(localStorage.getItem('gomiConfig') || '{}') };
+  } catch { return { ...DEFAULT_CONFIG }; }
+}
+function saveConfig(cfg) {
+  localStorage.setItem('gomiConfig', JSON.stringify(cfg));
+}
+
+let config = loadConfig();
+
+// ============================================================
+// 日付ユーティリティ
+// ============================================================
+const WEEKDAYS = ['日','月','火','水','木','金','土'];
+const MONTHS_JP = ['1月','2月','3月','4月','5月','6月','7月','8月','9月','10月','11月','12月'];
+
+function today() { const d = new Date(); d.setHours(0,0,0,0); return d; }
+
+function getMonday(d) {
+  const dt = new Date(d);
+  dt.setHours(0,0,0,0);
+  const dow = dt.getDay();
+  dt.setDate(dt.getDate() - (dow === 0 ? 6 : dow - 1));
+  return dt;
+}
+
+function addDays(d, n) {
+  const dt = new Date(d);
+  dt.setDate(dt.getDate() + n);
+  return dt;
+}
+
+function isSameDay(a, b) {
+  return a.getFullYear() === b.getFullYear() &&
+         a.getMonth() === b.getMonth() &&
+         a.getDate() === b.getDate();
+}
+
+function formatDate(d) {
+  return `${d.getMonth()+1}/${d.getDate()}`;
+}
+
+function formatDateFull(d) {
+  const y = d.getFullYear();
+  const m = String(d.getMonth()+1).padStart(2,'0');
+  const day = String(d.getDate()).padStart(2,'0');
+  return `${y}-${m}-${day}`;
+}
+
+function getISOWeek(d) {
+  const dt = new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()));
+  dt.setUTCDate(dt.getUTCDate() + 4 - (dt.getUTCDay() || 7));
+  const yearStart = new Date(Date.UTC(dt.getUTCFullYear(), 0, 1));
+  return Math.ceil((((dt - yearStart) / 86400000) + 1) / 7);
+}
+
+// 2026年日本祝日（箕面市A-4エリア対象）
+const HOLIDAYS = new Set([
+  '2025-01-01','2025-01-13','2025-02-11','2025-02-23',
+  '2025-03-20','2025-04-29','2025-05-03','2025-05-04',
+  '2025-05-05','2025-05-06','2025-07-21','2025-08-11',
+  '2025-09-15','2025-09-23','2025-10-13','2025-11-03',
+  '2025-11-23','2025-12-23',
+  '2026-01-01','2026-01-12','2026-02-11','2026-02-23',
+  '2026-03-20','2026-04-29','2026-05-03','2026-05-04',
+  '2026-05-05','2026-05-06','2026-07-20','2026-08-11',
+  '2026-09-21','2026-09-23','2026-10-12','2026-11-03',
+  '2026-11-23',
+  '2027-01-01','2027-01-11','2027-02-11','2027-02-23',
+  '2027-03-22','2027-04-29','2027-05-03','2027-05-04',
+  '2027-05-05','2027-07-19','2027-08-11','2027-09-20',
+  '2027-09-23','2027-10-11','2027-11-03','2027-11-23',
+]);
+
+function isHoliday(d) { return HOLIDAYS.has(formatDateFull(d)); }
+
+// ============================================================
+// ゴミ収集スケジュール（箕面市A-4エリア：小野原西）
+// ============================================================
+function getGarbageTypes(d) {
+  const dow = d.getDay(); // 0=日,1=月,...,6=土
+  const types = [];
+  if ((dow === 1 || dow === 4) && !isHoliday(d)) {
+    types.push({ key:'burnable', name:'燃えるごみ', emoji:'🔥',
+                 color:'var(--orange)', bg:'var(--orange-light)', sub:'月・木曜日' });
+  }
+  if (dow === 3 && !isHoliday(d)) {
+    const week = getISOWeek(d);
+    if (week % 2 === 0) {
+      types.push({ key:'cans', name:'かん・びん', emoji:'🥫',
+                   color:'var(--blue)', bg:'var(--blue-light)', sub:'偶数週の水曜日' });
+    } else {
+      types.push({ key:'plastic', name:'ペットボトル・不燃', emoji:'♻️',
+                   color:'var(--teal)', bg:'var(--teal-light)', sub:'奇数週の水曜日' });
+    }
+  }
+  return types;
+}
+
+function getDotColor(key) {
+  return { burnable:'var(--orange)', cans:'var(--blue)', plastic:'var(--teal)' }[key] || '#ccc';
+}
+
+// ============================================================
+// 当番計算
+// ============================================================
+function getDutyIndex(weekMonday) {
+  const start = getMonday(new Date(config.startDate));
+  const weeks = Math.round((weekMonday - start) / (7 * 86400000));
+  const offset = ((weeks % 6) + 6) % 6;
+  return (config.startHousehold + offset) % 6;
+}
+
+function getCurrentDutyInfo() {
+  const t = today();
+  const monday = getMonday(t);
+  const sunday = addDays(monday, 6);
+  const idx = getDutyIndex(monday);
+  const daysRemaining = Math.ceil((sunday - t) / 86400000);
+  return { name: config.households[idx], idx, monday, sunday, daysRemaining };
+}
+
+// ============================================================
+// UI更新
+// ============================================================
+function renderHeader() {
+  const t = today();
+  document.getElementById('headerDate').textContent =
+    `${t.getFullYear()}年${t.getMonth()+1}月${t.getDate()}日（${WEEKDAYS[t.getDay()]}）`;
+}
+
+function renderDutyCard() {
+  const info = getCurrentDutyInfo();
+  document.getElementById('currentHousehold').textContent = info.name;
+  document.getElementById('dutyPeriod').textContent =
+    `${formatDate(info.monday)}（月）〜 ${formatDate(info.sunday)}（日）`;
+  document.getElementById('daysLeft').textContent =
+    info.daysRemaining <= 1 ? '⚡ 今日まで！' : `📆 あと ${info.daysRemaining} 日`;
+}
+
+function renderTodayGarbage() {
+  const t = today();
+  const types = getGarbageTypes(t);
+  const el = document.getElementById('todayGarbage');
+  if (types.length === 0) {
+    el.innerHTML = `<div class="garbage-badge none">
+      <div class="badge-icon">✅</div>
+      <div class="badge-info"><div class="type">収集なし</div>
+      <div class="desc">${isHoliday(t) ? '本日は祝日です' : 'ゴミの収集はありません'}</div></div>
+    </div>`;
+  } else {
+    el.innerHTML = types.map(g => `
+      <div class="garbage-badge ${g.key}">
+        <div class="badge-icon">${g.emoji}</div>
+        <div class="badge-info">
+          <div class="type" style="color:${g.color}">${g.name}</div>
+          <div class="desc">午前9時までに出してください</div>
+        </div>
+      </div>`).join('');
+  }
+}
+
+function renderWeekGrid() {
+  const t = today();
+  const monday = getMonday(t);
+  const el = document.getElementById('weekGrid');
+  const dows = ['日','月','火','水','木','金','土'];
+  let html = '';
+  // Header row
+  for (let i = 0; i < 7; i++) {
+    const cls = i===0?'sun':i===6?'sat':'';
+    html += `<div class="cal-dow ${cls}">${dows[i]}</div>`;
+  }
+  // Reorder: Mon-Sun
+  const days = [];
+  for (let i = 0; i < 7; i++) days.push(addDays(monday, i));
+  // Sort: Mon(1)...Sun(0) → need Sun last
+  // days[0]=Mon, days[6]=Sun already
+  // But grid shows Sun Mon Tue... so reorder:
+  const ordered = [days[6], days[0], days[1], days[2], days[3], days[4], days[5]];
+
+  for (let i = 0; i < 7; i++) {
+    const d = ordered[i];
+    const types = getGarbageTypes(d);
+    const isToday = isSameDay(d, t);
+    const isSun = d.getDay() === 0;
+    const isSat = d.getDay() === 6;
+    const isHol = isHoliday(d);
+    let cls = 'day-cell';
+    if (isToday) cls += ' today';
+    if (isSun || isHol) cls += ' sun';
+    else if (isSat) cls += ' sat';
+    const dots = types.map(g =>
+      `<div class="dot" style="background:${getDotColor(g.key)}"></div>`).join('');
+    html += `<div class="${cls}">
+      <div class="dow">${dows[d.getDay()]}</div>
+      <div class="day-num">${d.getDate()}</div>
+      <div class="dot-row">${dots}</div>
+    </div>`;
+  }
+  el.innerHTML = html;
+}
+
+// ============================================================
+// Calendar Tab
+// ============================================================
+let calYear, calMonth;
+
+function initCalendar() {
+  const t = today();
+  calYear = t.getFullYear();
+  calMonth = t.getMonth();
+  renderCalendar();
+}
+
+function prevMonth() {
+  calMonth--;
+  if (calMonth < 0) { calMonth = 11; calYear--; }
+  renderCalendar();
+}
+function nextMonth() {
+  calMonth++;
+  if (calMonth > 11) { calMonth = 0; calYear++; }
+  renderCalendar();
+}
+
+function renderCalendar() {
+  document.getElementById('calMonth').textContent = `${calYear}年${MONTHS_JP[calMonth]}`;
+  const t = today();
+  const firstDay = new Date(calYear, calMonth, 1);
+  const lastDay  = new Date(calYear, calMonth+1, 0);
+  const startDow = firstDay.getDay(); // 0=Sun
+  const dows = ['日','月','火','水','木','金','土'];
+  let html = dows.map((d,i) =>
+    `<div class="cal-dow${i===0?' style="color:#ef4444"':i===6?' style="color:var(--blue)"':''}">${d}</div>`).join('');
+
+  // Blank cells before first day
+  for (let i = 0; i < startDow; i++) html += '<div class="cal-day other"></div>';
+
+  for (let d = 1; d <= lastDay.getDate(); d++) {
+    const dt = new Date(calYear, calMonth, d);
+    const types = getGarbageTypes(dt);
+    const isToday = isSameDay(dt, t);
+    const dow = dt.getDay();
+    const isSun = dow === 0;
+    const isSat = dow === 6;
+    const isHol = isHoliday(dt);
+    let cls = 'cal-day';
+    if (isToday) cls += ' today';
+    if (isSun || isHol) cls += ' sun';
+    else if (isSat) cls += ' sat';
+    const icons = types.map(g => `<span class="cal-icon">${g.emoji}</span>`).join('');
+    html += `<div class="${cls}">
+      <div class="num">${d}</div>
+      <div class="cal-icons">${icons}</div>
+    </div>`;
+  }
+  document.getElementById('calGrid').innerHTML = html;
+}
+
+// ============================================================
+// Duty List Tab
+// ============================================================
+function renderDutyList() {
+  const t = today();
+  const currentMonday = getMonday(t);
+  let html = '';
+  for (let w = -1; w <= 12; w++) {
+    const monday = addDays(currentMonday, w * 7);
+    const sunday = addDays(monday, 6);
+    const idx = getDutyIndex(monday);
+    const isCurrent = w === 0;
+    html += `<div class="duty-row">
+      <div class="duty-week">
+        <div class="w-range">${formatDate(monday)}〜${formatDate(sunday)}</div>
+        <div class="w-no">${monday.getFullYear()}年第${getISOWeek(monday)}週</div>
+      </div>
+      <div class="duty-name">${config.households[idx]}</div>
+      ${isCurrent ? '<div class="current-badge">今週</div>' : ''}
+    </div>`;
+  }
+  document.getElementById('dutyList').innerHTML = html;
+}
+
+// ============================================================
+// Memo
+// ============================================================
+function renderMemo() {
+  const el = document.getElementById('memoDisplay');
+  el.textContent = config.memo || '（タップして申し送りを入力）';
+  el.style.color = config.memo ? '#374151' : '#9ca3af';
+}
+function startEditMemo() {
+  document.getElementById('memoDisplay').style.display = 'none';
+  document.getElementById('memoEditArea').style.display = 'block';
+  document.getElementById('memoInput').value = config.memo || '';
+  document.getElementById('memoInput').focus();
+}
+function saveMemo() {
+  config.memo = document.getElementById('memoInput').value;
+  saveConfig(config);
+  document.getElementById('memoDisplay').style.display = '';
+  document.getElementById('memoEditArea').style.display = 'none';
+  renderMemo();
+  showToast('メモを保存しました');
+}
+function cancelMemo() {
+  document.getElementById('memoDisplay').style.display = '';
+  document.getElementById('memoEditArea').style.display = 'none';
+}
+
+// ============================================================
+// Settings
+// ============================================================
+function renderSettings() {
+  let html = '';
+  config.households.forEach((h, i) => {
+    html += `<div class="setting-row">
+      <div class="household-num">${i+1}</div>
+      <input class="setting-input" id="hh${i}" value="${h}" placeholder="家${i+1}の名前">
+    </div>`;
+  });
+  document.getElementById('householdSettings').innerHTML = html;
+  document.getElementById('startDateInput').value = config.startDate;
+  document.getElementById('startHouseholdInput').value = config.startHousehold;
+  // Update household options
+  const sel = document.getElementById('startHouseholdInput');
+  sel.innerHTML = config.households.map((h,i) =>
+    `<option value="${i}" ${i===config.startHousehold?'selected':''}>${h}</option>`).join('');
+}
+
+function saveSettings() {
+  config.households = config.households.map((_,i) =>
+    document.getElementById(`hh${i}`).value || `家${i+1}`);
+  config.startDate = document.getElementById('startDateInput').value || config.startDate;
+  config.startHousehold = parseInt(document.getElementById('startHouseholdInput').value) || 0;
+  saveConfig(config);
+  renderAll();
+  showToast('設定を保存しました ✅');
+}
+
+// ============================================================
+// Notifications
+// ============================================================
+function renderNotifStatus() {
+  const perm = Notification?.permission || 'unsupported';
+  const el = document.getElementById('notifStatus');
+  const btn = document.getElementById('notifBtn');
+  if (perm === 'granted') {
+    el.innerHTML = '<div class="notif-status notif-granted">✅ 通知が許可されています</div>';
+    btn.textContent = 'テスト通知を送る';
+    btn.onclick = sendTestNotif;
+  } else if (perm === 'denied') {
+    el.innerHTML = '<div class="notif-status notif-denied">🚫 通知がブロックされています。ブラウザの設定から許可してください。</div>';
+    btn.style.display = 'none';
+  } else {
+    el.innerHTML = '<div class="notif-status notif-default">⚠️ 通知を許可すると、ゴミの日をお知らせします</div>';
+    btn.textContent = '通知を許可する';
+    btn.onclick = requestNotif;
+  }
+}
+
+async function requestNotif() {
+  if (!('Notification' in window)) { showToast('このブラウザは通知非対応です'); return; }
+  const perm = await Notification.requestPermission();
+  renderNotifStatus();
+  if (perm === 'granted') { sendTestNotif(); }
+}
+
+function sendTestNotif() {
+  const t = today();
+  const types = getGarbageTypes(t);
+  const msg = types.length > 0
+    ? `今日は ${types.map(g=>g.name).join('・')} の日です`
+    : '今日はゴミの収集はありません';
+  new Notification('🗑️ ゴミ当番', { body: msg, icon: '' });
+}
+
+function checkAndNotify() {
+  if (Notification?.permission !== 'granted') return;
+  const t = today();
+  const types = getGarbageTypes(t);
+  if (types.length > 0) {
+    new Notification('🗑️ 今日のゴミの日', {
+      body: `${types.map(g=>g.emoji+g.name).join('・')} ｜ 午前9時までに出してください`,
+    });
+  }
+}
+
+// ============================================================
+// Tab Switching
+// ============================================================
+function switchTab(tab) {
+  document.querySelectorAll('.tab-content').forEach(el => el.classList.remove('active'));
+  document.querySelectorAll('.nav-btn').forEach(el => el.classList.remove('active'));
+  document.getElementById(`tab-${tab}`).classList.add('active');
+  document.getElementById(`nav-${tab}`)?.classList.add('active');
+
+  if (tab === 'calendar') renderCalendar();
+  if (tab === 'duty') renderDutyList();
+  if (tab === 'settings') { renderSettings(); renderNotifStatus(); }
+}
+
+// ============================================================
+// Toast
+// ============================================================
+function showToast(msg) {
+  const el = document.getElementById('toast');
+  el.textContent = msg;
+  el.classList.add('show');
+  setTimeout(() => el.classList.remove('show'), 2500);
+}
+
+// ============================================================
+// Init
+// ============================================================
+function renderAll() {
+  renderHeader();
+  renderDutyCard();
+  renderTodayGarbage();
+  renderWeekGrid();
+  renderMemo();
+}
+
+window.addEventListener('load', () => {
+  renderAll();
+  initCalendar();
+  setTimeout(checkAndNotify, 1000);
+});
+</script>
+</body>
+</html>
